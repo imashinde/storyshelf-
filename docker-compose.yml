@@ -1,0 +1,50 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: storyshelf-postgres
+    environment:
+      POSTGRES_DB: storyshelf
+      POSTGRES_USER: storyshelf
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-storyshelf}
+    ports:
+      - "5432:5432"
+    volumes:
+      - storyshelf_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U storyshelf -d storyshelf"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: storyshelf-backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: storyshelf
+      DB_USERNAME: storyshelf
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-storyshelf}
+      JWT_SECRET: ${JWT_SECRET:}
+      CORS_ALLOWED_ORIGINS: http://localhost:3000,http://localhost:5173
+    ports:
+      - "8080:8080"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: storyshelf-frontend
+    depends_on:
+      - backend
+    ports:
+      - "3000:80"
+
+volumes:
+  storyshelf_pgdata:
